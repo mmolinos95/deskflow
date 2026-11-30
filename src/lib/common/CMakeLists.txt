@@ -13,12 +13,14 @@ add_library(common STATIC
   Action.cpp
   Action.h
   Coordinate.h
+  CoreInstance.h
   Enums.h
   ExitCodes.h
   Hotkey.cpp
   Hotkey.h
   I18N.h
   I18N.cpp
+  InjectedInput.h
   KeyModifierID.h
   KeyboardModifier.h
   KeySequence.h

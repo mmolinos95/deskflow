@@ -15,6 +15,7 @@ add_custom_target(docs ALL
     HelpMain.md
     Configuration.md
     Issues.md
+    TwoWayMode.md
 )
 
 install(
@@ -23,6 +24,7 @@ install(
     HelpMain.md
     Configuration.md
     Issues.md
+    TwoWayMode.md
     Security.md
   DESTINATION ${CMAKE_INSTALL_DOCDIR}
 )

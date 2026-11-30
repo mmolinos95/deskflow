@@ -30,6 +30,18 @@ public:
   OSXKeyState(IEventQueue *events, deskflow::KeyMap &keyMap, std::vector<std::string> layouts, bool isLangSyncEnabled);
   ~OSXKeyState() override = default;
 
+  //! Tag injected key events for a server on the same computer
+  /*!
+  Two-way mode: when enabled, faked keys are posted as Quartz events carrying
+  kInjectedInputTag instead of through the HID system, so a server running on
+  this computer can tell them apart from the local keyboard. HID-posted events
+  cannot carry the tag.
+  */
+  void setTagInjectedKeys(bool tag)
+  {
+    m_tagInjectedKeys = tag;
+  }
+
   //! @name modifiers
   //@{
 
@@ -168,4 +180,5 @@ private:
   bool m_controlRightPressed;
   bool m_altRightPressed;
   bool m_superRightPressed;
+  bool m_tagInjectedKeys = false;
 };

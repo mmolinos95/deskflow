@@ -8,6 +8,8 @@
 
 #include "IpcClient.h"
 
+#include "common/CoreInstance.h"
+
 #include <QObject>
 
 namespace deskflow::gui::ipc {
@@ -17,7 +19,7 @@ class CoreIpcClient : public IpcClient
   Q_OBJECT
 
 public:
-  explicit CoreIpcClient(QObject *parent = nullptr);
+  explicit CoreIpcClient(QObject *parent = nullptr, const QString &serverName = coreInstanceName());
 
   void sendStop();
 

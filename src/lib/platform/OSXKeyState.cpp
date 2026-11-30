@@ -8,6 +8,7 @@
 #include "platform/OSXKeyState.h"
 #include "arch/Arch.h"
 #include "base/Log.h"
+#include "common/InjectedInput.h"
 #include "platform/OSXKeyLayoutResource.h"
 #include "platform/OSXMediaKeySupport.h"
 
@@ -668,6 +669,9 @@ void OSXKeyState::postKeyboardKey(CGKeyCode virtualKey, bool keyDown)
   CGEventRef event = CGEventCreateKeyboardEvent(nullptr, virtualKey, keyDown);
   if (event) {
     CGEventSetFlags(event, getKeyboardEventFlags());
+    if (m_tagInjectedKeys) {
+      CGEventSetIntegerValueField(event, kCGEventSourceUserData, kInjectedInputTag);
+    }
     CGEventPost(kCGHIDEventTap, event);
     CFRelease(event);
   } else {
@@ -690,7 +694,10 @@ void OSXKeyState::fakeKey(const Keystroke &keystroke)
     );
 
     setKeyboardModifiers(virtualKey, keyDown);
-    if (postHIDVirtualKey(virtualKey, keyDown) != KERN_SUCCESS) {
+    if (m_tagInjectedKeys) {
+      // two-way mode: post as a tagged quartz event so the local server ignores it
+      postKeyboardKey(virtualKey, keyDown);
+    } else if (postHIDVirtualKey(virtualKey, keyDown) != KERN_SUCCESS) {
       LOG_WARN("fail to post hid event");
       postKeyboardKey(virtualKey, keyDown);
     }

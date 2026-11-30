@@ -173,6 +173,7 @@ MainWindow::~MainWindow()
   }
 
   m_guiDupeChecker->close();
+  m_twoWayClient.stop();
   m_coreProcess.cleanup();
 }
 
@@ -280,6 +281,9 @@ void MainWindow::connectSlots()
   connect(&m_coreProcess, &CoreProcess::retryIn, this, &MainWindow::updateTimeoutDelay);
   connect(&m_coreProcess, &CoreProcess::peerFingerprint, this, &MainWindow::handlePeerFingerprint);
   connect(&m_coreProcess, &CoreProcess::missingKeyboardLayouts, this, &MainWindow::handleMissingKeyboardLayouts);
+
+  connect(&m_twoWayClient, &TwoWayClient::logLine, this, &MainWindow::handleLogLine);
+  connect(&m_twoWayClient, &TwoWayClient::peerFingerprint, this, &MainWindow::handleTwoWayPeerFingerprint);
 
   connect(ui->btnToggleCore, &QPushButton::clicked, m_actionStartCore, &QAction::trigger, Qt::UniqueConnection);
 
@@ -957,10 +961,62 @@ void MainWindow::updateStatus()
   m_statusBar->setStatus(connection, process, isServer);
 }
 
+void MainWindow::updateTwoWayClient(ProcessState state)
+{
+  // two-way mode rides along with the server: it runs while the server runs.
+  using enum ProcessState;
+  if (state == Started && m_coreProcess.mode() == CoreMode::Server) {
+    m_twoWayClient.start();
+  } else if (state == Stopping || state == Stopped) {
+    m_twoWayClient.stop();
+  }
+}
+
+void MainWindow::handleTwoWayPeerFingerprint(const QString &fingerprint)
+{
+  // the two-way client is a client, so it checks the other computer's server against the trusted servers.
+  const auto sha256Text = QString(fingerprint).remove(':');
+  const Fingerprint sha256 = {QCryptographicHash::Sha256, QByteArray::fromHex(sha256Text.toLatin1())};
+
+  if (m_checkedServers.contains(sha256Text)) {
+    qDebug("two-way: ignoring fingerprint, already handled");
+    return;
+  }
+
+  const auto dbPath = Settings::tlsTrustedServersDb();
+  FingerprintDatabase db;
+  db.read(dbPath);
+  if (db.isTrusted(sha256)) {
+    return;
+  }
+
+  m_checkedServers.append(sha256Text);
+  m_twoWayClient.stop();
+
+  showAndActivate();
+  FingerprintDialog fingerprintDialog(this, m_fingerprint, FingerprintDialogMode::Client, sha256);
+  if (fingerprintDialog.exec() != QDialog::Accepted) {
+    qWarning("two-way: server fingerprint rejected, two-way client stays stopped");
+    return;
+  }
+
+  db.addTrusted(sha256);
+  if (!db.write(dbPath)) {
+    qCritical().noquote() << "two-way: unable to write fingerprint to db:" << dbPath;
+    return;
+  }
+
+  m_checkedServers.removeAll(sha256Text);
+  if (m_coreProcess.isStarted()) {
+    m_twoWayClient.start();
+  }
+}
+
 void MainWindow::coreProcessStateChanged(ProcessState state)
 {
   using enum ProcessState;
   updateStatus();
+  updateTwoWayClient(state);
   if (state == Started) {
     qDebug() << "recording that core has started";
     Settings::setValue(Settings::Gui::AutoStartCore, true);

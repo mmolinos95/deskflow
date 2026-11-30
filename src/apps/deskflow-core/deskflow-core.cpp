@@ -12,6 +12,7 @@
 #include "base/EventQueue.h"
 #include "base/Log.h"
 #include "common/Constants.h"
+#include "common/CoreInstance.h"
 #include "common/ExitCodes.h"
 #include "deskflow/ClientApp.h"
 #include "deskflow/ServerApp.h"
@@ -102,7 +103,9 @@ int main(int argc, char **argv)
   // Before we check any more args we need to check for a duplicate process.
   // Create a shared memory segment with a unique key
   // This is to prevent a new instance from running if one is already running
-  QSharedMemory sharedMemory(kCoreBinName);
+  // A named instance (e.g. the two-way client) gets its own key so it can run next to the default one.
+  const auto instanceName = parser.instanceName();
+  QSharedMemory sharedMemory(instanceName.isEmpty() ? QString::fromUtf8(kCoreBinName) : coreInstanceName(instanceName));
 
   // Attempt to attach first and detach in order to clean up stale shm chunks
   // This can happen if the previous instance was killed or crashed
@@ -121,7 +124,8 @@ int main(int argc, char **argv)
 
   App *coreApp = createApp(parser, events, processName);
 
-  const auto ipcServer = new deskflow::core::ipc::CoreIpcServer(&app); // NOSONAR - Qt managed
+  const auto ipcServer =
+      new deskflow::core::ipc::CoreIpcServer(&app, coreInstanceName(instanceName)); // NOSONAR - Qt managed
   QObject::connect(
       ipcServer, &deskflow::core::ipc::IpcServer::stopProcessRequested, coreApp, &App::quit, Qt::DirectConnection
   );

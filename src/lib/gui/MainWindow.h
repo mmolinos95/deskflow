@@ -19,6 +19,7 @@
 #include "config/ServerConfig.h"
 #include "gui/core/CoreProcess.h"
 #include "gui/core/NetworkMonitor.h"
+#include "gui/core/TwoWayClient.h"
 #include "net/Fingerprint.h"
 
 #ifdef Q_OS_MACOS
@@ -119,6 +120,8 @@ private:
   void handleUnrecognisedClient(const QString &clientName);
   void handleConnectionRefused(deskflow::core::ConnectionRefusal reason);
   void handlePeerFingerprint(const QString &fingerprint);
+  void handleTwoWayPeerFingerprint(const QString &fingerprint);
+  void updateTwoWayClient(ProcessState state);
   void handleMissingKeyboardLayouts(const QString &layouts);
   void closeEvent(QCloseEvent *event) override;
   bool maybeHideToTray();
@@ -172,6 +175,7 @@ private:
   bool m_clientErrorVisible = false;
   ServerConfig m_serverConfig;
   deskflow::gui::CoreProcess m_coreProcess;
+  deskflow::gui::TwoWayClient m_twoWayClient;
   QSet<QString> m_ignoredClients;
   bool m_newClientPromptShowing = false;
   bool m_serverConfigDialogVisible = false;

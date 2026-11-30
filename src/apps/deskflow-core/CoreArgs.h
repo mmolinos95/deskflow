@@ -20,5 +20,12 @@ struct CoreArgs
   inline static const auto configOption =
       QCommandLineOption({"s", "settings"}, "override configuration file to use", "configFile");
 
-  inline static const auto options = {helpOption, versionOption, multiInstanceOption, configOption};
+  inline static const auto instanceOption = QCommandLineOption(
+      "instance",
+      "Run as a named instance with its own IPC socket and single-instance lock, so it can run next to the default "
+      "one (used by two-way mode)",
+      "name"
+  );
+
+  inline static const auto options = {helpOption, versionOption, multiInstanceOption, configOption, instanceOption};
 };

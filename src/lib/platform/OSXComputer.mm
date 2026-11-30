@@ -17,6 +17,7 @@
 #include "base/TMethodJob.h"
 #include "client/Client.h"
 #include "common/ExitCodes.h"
+#include "common/InjectedInput.h"
 #include "common/Settings.h"
 #include "deskflow/ClientApp.h"
 #include "deskflow/Clipboard.h"
@@ -60,6 +61,15 @@ enum
 };
 
 static const double kCarbonLoopWaitTimeout = 10.0;
+
+// Stamp events a client injects so a server on the same computer (two-way mode)
+// can tell them apart from local input. A server's own events are left alone.
+static inline void tagInjectedEvent(CGEventRef event, bool isPrimary)
+{
+  if (!isPrimary) {
+    CGEventSetIntegerValueField(event, kCGEventSourceUserData, kInjectedInputTag);
+  }
+}
 
 // Synthetic mouse button and drag events require event numbers on macOS 27 and later.
 static inline bool needsEventNumber()
@@ -123,6 +133,12 @@ OSXComputer::OSXComputer(IEventQueue *events, bool isPrimary, bool enableLangSyn
   try {
     m_screensaver = new OSXScreenSaver(m_events, getEventTarget());
     m_keyState = new OSXKeyState(m_events, AppUtil::instance().getKeyboardLayoutList(), enableLangSync);
+
+    // two-way mode: a server shares this computer, so keys we fake must be recognisable.
+    if (!m_isPrimary && Settings::value(Settings::TwoWay::Enabled).toBool()) {
+      LOG_INFO("two-way mode: tagging injected keyboard events");
+      m_keyState->setTagInjectedKeys(true);
+    }
 
     if (Settings::value(Settings::Core::PreventSleep).toBool()) {
       m_powerManager.disableSleep();
@@ -496,6 +512,7 @@ void OSXComputer::postMouseEvent(CGPoint &pos) const
   CGEventSetDoubleValueField(event, kCGMouseEventDeltaX, deltaFX);
   CGEventSetDoubleValueField(event, kCGMouseEventDeltaY, deltaFY);
 
+  tagInjectedEvent(event, m_isPrimary);
   CGEventPost(kCGHIDEventTap, event);
 
   CFRelease(event);
@@ -579,6 +596,7 @@ void OSXComputer::fakeMouseButton(ButtonID id, bool press)
   CGEventSetFlags(event, modifiers);
 
   m_buttonState.set(index, state);
+  tagInjectedEvent(event, m_isPrimary);
   CGEventPost(kCGHIDEventTap, event);
 
   CFRelease(event);
@@ -636,6 +654,7 @@ void OSXComputer::fakeMouseWheel(ScrollDelta delta) const
     CGEventFlags modifiers = m_keyState->getModifierStateAsOSXFlags();
     CGEventSetFlags(scrollEvent, modifiers);
 
+    tagInjectedEvent(scrollEvent, m_isPrimary);
     CGEventPost(kCGHIDEventTap, scrollEvent);
     CFRelease(scrollEvent);
   }
@@ -1677,6 +1696,14 @@ OSXComputer::handleCGInputEventSecondary(CGEventTapProxy proxy, CGEventType type
 CGEventRef OSXComputer::handleCGInputEvent(CGEventTapProxy proxy, CGEventType type, CGEventRef event, void *refcon)
 {
   OSXComputer *computer = (OSXComputer *)refcon;
+
+  // two-way mode: a deskflow client on this computer posted this event on behalf of
+  // the other computer's server. it is not local input: never swallow it (we may be
+  // off-computer) and never let it move our cursor model or cross an edge.
+  if (type != kCGEventTapDisabledByTimeout && type != kCGEventTapDisabledByUserInput && event != nullptr &&
+      CGEventGetIntegerValueField(event, kCGEventSourceUserData) == kInjectedInputTag) {
+    return event;
+  }
 
   switch (type) {
   case kCGEventLeftMouseDown:

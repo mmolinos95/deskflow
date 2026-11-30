@@ -13,6 +13,7 @@
 #include "base/IJob.h"
 #include "base/Log.h"
 #include "base/TMethodJob.h"
+#include "common/InjectedInput.h"
 #include "deskflow/DisplayException.h"
 #include "deskflow/IScreenSaver.h"
 #include "deskflow/win32/AppUtilWindows.h"
@@ -81,6 +82,12 @@
 // enable; <unused>
 #define DESKFLOW_MSG_FAKE_INPUT DESKFLOW_HOOK_LAST_MSG + 12
 
+// Stamped into dwExtraInfo of every event this process injects. Zero for a server
+// (primary) so its own warps keep working; kInjectedInputTag for a client so a
+// server running on the same computer (two-way mode) can tell the events apart
+// from real local input. Set once in the MSWindowsDesks constructor.
+static ULONG_PTR s_injectedInfo = 0;
+
 static void send_keyboard_input(WORD wVk, WORD wScan, DWORD dwFlags)
 {
   INPUT inp;
@@ -89,7 +96,7 @@ static void send_keyboard_input(WORD wVk, WORD wScan, DWORD dwFlags)
   inp.ki.wScan = wScan;
   inp.ki.dwFlags = dwFlags & 0xF;
   inp.ki.time = 0;
-  inp.ki.dwExtraInfo = 0;
+  inp.ki.dwExtraInfo = s_injectedInfo;
   SendInput(1, &inp, sizeof(inp));
 }
 
@@ -102,7 +109,7 @@ static void send_mouse_input(DWORD dwFlags, DWORD dx, DWORD dy, DWORD dwData)
   inp.mi.dy = dy;
   inp.mi.mouseData = dwData;
   inp.mi.time = 0;
-  inp.mi.dwExtraInfo = 0;
+  inp.mi.dwExtraInfo = s_injectedInfo;
   SendInput(1, &inp, sizeof(inp));
 }
 
@@ -121,6 +128,7 @@ MSWindowsDesks::MSWindowsDesks(
       m_updateKeys(updateKeys),
       m_events(events)
 {
+  s_injectedInfo = m_isPrimary ? 0 : static_cast<ULONG_PTR>(kInjectedInputTag);
 
   m_cursor = createBlankCursor();
   m_deskClass = createDeskWindowClass(m_isPrimary);

@@ -93,6 +93,38 @@
         </widget>
        </item>
        <item>
+        <widget class="QGroupBox" name="groupTwoWay">
+         <property name="toolTip">
+          <string>When this computer is the server, also connect to the other computer's server as a client, so each computer's own keyboard and mouse can control both. Set up the other computer the same way, pointing back at this one.</string>
+         </property>
+         <property name="title">
+          <string>Two-way mode (server only): also let the other computer control this one</string>
+         </property>
+         <property name="checkable">
+          <bool>true</bool>
+         </property>
+         <property name="checked">
+          <bool>false</bool>
+         </property>
+         <layout class="QHBoxLayout" name="layoutTwoWay">
+          <item>
+           <widget class="QLabel" name="lblTwoWayHost">
+            <property name="text">
+             <string>Other computer</string>
+            </property>
+           </widget>
+          </item>
+          <item>
+           <widget class="QLineEdit" name="lineTwoWayHost">
+            <property name="placeholderText">
+             <string>Hostname or IP address of the other computer's server</string>
+            </property>
+           </widget>
+          </item>
+         </layout>
+        </widget>
+       </item>
+       <item>
         <layout class="QFormLayout" name="formLayout">
          <item row="1" column="1">
           <widget class="QRadioButton" name="rbIconColorful">

@@ -98,6 +98,11 @@ bool CoreArgParser::clientMode() const
   return m_clientMode;
 }
 
+QString CoreArgParser::instanceName() const
+{
+  return m_parser.value(CoreArgs::instanceOption);
+}
+
 bool CoreArgParser::singleInstanceOnly() const
 {
   return m_singleInstance;

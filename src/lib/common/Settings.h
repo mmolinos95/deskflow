@@ -146,6 +146,18 @@ public:
     inline static const auto XtestIsXineramaUnaware = QStringLiteral("computer_%1/xtestIsXineramaUnaware");
   };
 
+  // Two-way mode: this computer runs a server for its own keyboard and mouse and,
+  // alongside it, a client of the other computer's server so that computer's
+  // keyboard and mouse can control this one too.
+  struct TwoWay
+  {
+    // true to also run the client alongside the server (gui), or, in the settings
+    // file handed to that client, to tell the client it shares the computer with a server.
+    inline static const auto Enabled = QStringLiteral("twoWay/enabled");
+    // address of the other computer, whose server this computer's client connects to.
+    inline static const auto RemoteHost = QStringLiteral("twoWay/remoteHost");
+  };
+
   // Track Removed keys to make upgrading config easier
   // REMOVE FOR 2.0
   struct InternalConfig
@@ -271,6 +283,7 @@ private:
     , QStringLiteral("security")
     , QStringLiteral("server")
     , QStringLiteral("internalConfig")
+    , QStringLiteral("twoWay")
   };
 
   inline static const QStringList m_validKeys = {
@@ -298,6 +311,8 @@ private:
     , Core::Language
     , Daemon::ConfigFile
     , Daemon::Elevate
+    , TwoWay::Enabled
+    , TwoWay::RemoteHost
     , Daemon::LogFile
     , Daemon::LogLevel
     , Log::File
@@ -348,6 +363,7 @@ private:
     , Gui::ShowVersionInTitle
     , Gui::IgnoreMissingKeyboardLayouts
     , Core::PreventSleep
+    , TwoWay::Enabled
     , Core::EnableEnterCommand
     , Core::EnableExitCommand
     , Client::DynamicConnectionRetry
